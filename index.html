@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suivi Myfood (Firebase)</title>
+    <!-- Chargement des librairies CSS (Tailwind) et Graphique (Chart.js) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Styles de base pour la police et la structure */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container { max-width: 1200px; }
+        .card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .input-group label {
+            font-weight: 500;
+            color: #4b5563;
+        }
+        .input-group input, .input-group select, .input-group-field {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 md:p-8 flex flex-col items-center">
+    <div class="container mx-auto p-4 md:p-8">
+        <h1 class="text-4xl md:text-5xl font-bold text-green-700 mb-8 text-center">Suivi de ma Serre Connectée Myfood</h1>
+
+        <!-- STATUT AUTHENTIFICATION ET BOUTON DE CONNEXION -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-4 border-b pb-4">
+            <p id="auth-status" class="text-center text-sm text-gray-500 mb-2 md:mb-0">
+                Connexion en cours...
+            </p>
+            <button id="auth-button" onclick="showAuthModal()" class="px-4 py-2 bg-blue-500 text-white font-semibold rounded-lg hover:bg-blue-600 transition-colors duration-300">
+                Authentification
+            </button>
+        </div>
+
+        <!-- ONGLETS DE NAVIGATION PRINCIPAUX -->
+        <div class="flex justify-center space-x-2 md:space-x-4 mb-8">
+            <button onclick="showSection('cultures')" class="tab-button px-3 md:px-6 py-3 rounded-lg font-semibold transition-colors duration-300 bg-green-500 text-white hover:bg-green-600 whitespace-nowrap">Suivi des Tours</button>
+            <button onclick="showSection('permaculture')" class="tab-button px-3 md:px-6 py-3 rounded-lg font-semibold transition-colors duration-300 bg-gray-300 text-gray-800 hover:bg-gray-400 whitespace-nowrap">Bacs Permaculture</button>
+            <button onclick="showSection('water')" class="tab-button px-3 md:px-6 py-3 rounded-lg font-semibold transition-colors duration-300 bg-gray-300 text-gray-800 hover:bg-gray-400 whitespace-nowrap">Paramètres d'eau</button>
+            <button onclick="showSection('stock')" class="tab-button px-3 md:px-6 py-3 rounded-lg font-semibold transition-colors duration-300 bg-gray-300 text-gray-800 hover:bg-gray-400 whitespace-nowrap">Gestion du Stock</button>
+        </div>
+
+        <!-- Section 1: Suivi des Cultures (Tours) -->
+        <div id="cultures-section" class="card p-6 mb-8">
+            <h2 class="text-2xl font-semibold text-green-600 mb-4">Suivi des Cultures (16 Tours, 5 Cultures/Tour)</h2>
+            
+            <!-- Sous-onglets de navigation pour les tours (8 groupes de 2 tours) -->
+            <!-- Classes ajustées pour un meilleur défilement horizontal sur mobile -->
+            <div id="culture-sub-tabs" class="flex justify-start gap-2 mb-6 border-b border-gray-200 overflow-x-auto pb-1">
+                <!-- Généré par JS -->
+            </div>
+
+            <!-- Contenu des sous-onglets (les paires de cartes Tour 1-2, 3-4, etc.) -->
+            <div id="cultures-list">
+                <!-- Généré par JavaScript -->
+            </div>
+            
+            <p id="cultures-loading" class="text-center text-gray-500 mt-4 hidden">Chargement des données de culture...</p>
+        </div>
+
+        <!-- Section 2: Permaculture (Bacs) -->
+        <div id="permaculture-section" class="card p-6 mb-8 hidden">
+            <h2 class="text-2xl font-semibold text-green-600 mb-4">Bacs de Permaculture (4 Bacs)</h2>
+            <p class="text-gray-600 mb-6">Suivez la culture principale dans vos 4 bacs de permaculture.</p>
+
+            <div id="permaculture-list" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Généré par JavaScript -->
+            </div>
+
+            <p id="permaculture-loading" class="text-center text-gray-500 mt-4 hidden">Chargement des données de permaculture...</p>
+        </div>
+
+
+        <!-- Section 3: Paramètres d'Eau -->
+        <div id="water-section" class="card p-6 mb-8 hidden">
+            <h2 class="text-2xl font-semibold text-green-600 mb-4">Relevés Hebdomadaires</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <div class="input-group"><label for="dateWater">Date</label><input type="date" id="dateWater"></div>
+                <div class="input-group"><label for="tempWater">Température (°C)</label><input type="number" id="tempWater" placeholder="Température"></div>
+                <div class="input-group"><label for="phWater">pH</label><input type="number" step="0.1" id="phWater" placeholder="pH"></div>
+                <div class="input-group"><label for="khWater">KH (dKH)</label><input type="number" step="0.1" id="khWater" placeholder="KH"></div>
+            </div>
+            <button onclick="saveWaterData()" class="w-full md:w-auto bg-green-500 text-white font-semibold py-3 px-6 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                Enregistrer les paramètres
+            </button>
+            
+            <div class="mt-8">
+                <h3 class="text-xl font-medium text-gray-700 mb-2">Graphique de Suivi</h3>
+                <canvas id="waterChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Section 4: Gestion du Stock -->
+        <div id="stock-section" class="card p-6 mb-8 hidden">
+            <h2 class="text-2xl font-semibold text-green-600 mb-4">Gestion du Stock</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="input-group"><label for="stockItem">Nom de l'apport</label><input type="text" id="stockItem" placeholder="Ex: Engrais A"></div>
+                <div class="input-group"><label for="stockQuantity">Quantité</label><input type="number" id="stockQuantity" placeholder="Quantité"></div>
+                <div class="input-group"><label for="stockDate">Date</label><input type="date" id="stockDate"></div>
+            </div>
+            <button onclick="saveStockData()" class="w-full md:w-auto bg-green-500 text-white font-semibold py-3 px-6 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                Ajouter au stock
+            </button>
+            
+            <div class="mt-8 overflow-x-auto">
+                <h3 class="text-xl font-medium text-gray-700 mb-2">Historique du Stock</h3>
+                <table class="min-w-full bg-white rounded-lg shadow-md">
+                    <thead>
+                        <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+                            <th class="py-3 px-6 text-left">Apport</th>
+                            <th class="py-3 px-6 text-left">Quantité</th>
+                            <th class="py-3 px-6 text-left">Date</th>
+                            <th class="py-3 px-6 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockTableBody" class="text-gray-600 text-sm font-light">
+                        <!-- Généré par JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale de Message (pour notifications) -->
+    <div id="messageModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-8 rounded-lg shadow-xl text-center">
+            <h3 id="modalMessage" class="text-lg font-semibold text-gray-800"></h3>
+            <button onclick="hideModal()" class="mt-4 bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                Fermer
+            </button>
+        </div>
+    </div>
+
+    <!-- Modale d'Authentification (Connexion/Inscription/Déconnexion) -->
+    <div id="authModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-md mx-4">
+            <h3 class="text-2xl font-semibold text-gray-800 mb-4" id="auth-title">Authentification</h3>
+            
+            <div id="auth-signed-in" class="hidden">
+                <p class="text-gray-600 mb-4">Vous êtes connecté(e) en tant que <strong id="current-user-email" class="text-green-600"></strong>.</p>
+                <button onclick="handleSignOut()" class="w-full bg-red-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors duration-300">
+                    Déconnexion
+                </button>
+            </div>
+
+            <div id="auth-form-container" class="">
+                <input type="email" id="auth-email" placeholder="Adresse email" class="input-group-field mb-3 w-full p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="password" id="auth-password" placeholder="Mot de passe (6 caractères min.)" class="input-group-field mb-4 w-full p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                
+                <p id="auth-error-message" class="text-sm text-red-500 mb-4"></p>
+
+                <div class="flex space-x-4">
+                    <button onclick="handleSignIn()" class="flex-1 bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors duration-300">
+                        Connexion
+                    </button>
+                    <button onclick="handleSignUp()" class="flex-1 bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                        S'inscrire
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="hideAuthModal()" class="mt-4 w-full text-gray-500 hover:text-gray-700 font-semibold py-2 px-4 rounded-lg transition-colors duration-300">
+                Fermer
+            </button>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // =========================================================================
+        // 1. IMPORTATIONS ET CONFIGURATION GLOBALE
+        // =========================================================================
+
+        import { 
+            initializeApp 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, 
+            createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, setDoc, addDoc, deleteDoc, onSnapshot, collection, query, orderBy, setLogLevel 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variables d'environnement fournies par la plateforme (Canvas)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Variables Firebase et d'état global
+        let db; // Instance Firestore
+        let auth; // Instance Authentification
+        let userId = null; // ID de l'utilisateur connecté
+        let isAuthReady = false; // Indique si l'authentification est terminée
+
+        // Constantes de l'application
+        const NUM_TOWERS = 16; 
+        const NUM_CULTURES_PER_TOWER = 5;
+        const NUM_PERMACULTURE_BEDS = 4;
+        const TOWER_DATA_DOC_ID = 'all_towers'; 
+        const PERMACULTURE_DATA_DOC_ID = 'all_beds';
+
+        // État des données (synchronisé avec Firestore via onSnapshot)
+        // Structure par défaut pour initialiser la BDD si elle est vide
+        let cultures = Array(NUM_TOWERS).fill(null).map((_, i) => ({ 
+            tower: i + 1, 
+            slots: Array(NUM_CULTURES_PER_TOWER).fill(null).map(() => ({ name: '', plantedDate: '', harvestedDate: '' })) 
+        }));
+        let permacultureBeds = Array(NUM_PERMACULTURE_BEDS).fill(null).map((_, i) => ({ 
+            bed: i + 1, culture: '', plantedDate: '', harvestedDate: '' 
+        }));
+        let waterData = []; 
+        let stockData = [];
+        let waterChart; // Instance Chart.js
+
+        // Références DOM principales
+        const culturesSection = document.getElementById('cultures-section');
+        const permacultureSection = document.getElementById('permaculture-section');
+        const waterSection = document.getElementById('water-section');
+        const stockSection = document.getElementById('stock-section');
+        const culturesList = document.getElementById('cultures-list');
+        const permacultureList = document.getElementById('permaculture-list');
+        const stockTableBody = document.getElementById('stockTableBody');
+        const authStatus = document.getElementById('auth-status');
+        const culturesLoading = document.getElementById('cultures-loading');
+        const permacultureLoading = document.getElementById('permaculture-loading');
+
+        const messageModal = document.getElementById('messageModal');
+        const modalMessage = document.getElementById('modalMessage');
+        const authModal = document.getElementById('authModal');
+        const authFormContainer = document.getElementById('auth-form-container');
+        const authSignedIn = document.getElementById('auth-signed-in');
+        const currentUserEmail = document.getElementById('current-user-email');
+        const authErrorMessage = document.getElementById('auth-error-message');
+
+
+        // =========================================================================
+        // 2. FONCTIONS DE L'INTERFACE UTILISATEUR (UI)
+        // =========================================================================
+
+        /** Affiche la section demandée (Tours, Bacs, Eau, Stock) */
+        window.showSection = function(sectionId) {
+            // Cacher toutes les sections
+            [culturesSection, permacultureSection, waterSection, stockSection].forEach(sec => sec && sec.classList.add('hidden'));
+
+            // Réinitialiser les boutons de navigation principaux
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('bg-green-500', 'text-white');
+                btn.classList.add('bg-gray-300', 'text-gray-800');
+            });
+
+            // Afficher la section cible
+            const targetSection = document.getElementById(sectionId + '-section');
+            if (targetSection) {
+                targetSection.classList.remove('hidden');
+            }
+
+            // Mettre en évidence le bouton actif
+            const activeButton = document.querySelector(`button[onclick="showSection('${sectionId}')"]`);
+            if (activeButton) {
+                activeButton.classList.remove('bg-gray-300', 'text-gray-800');
+                activeButton.classList.add('bg-green-500', 'text-white');
+            }
+        }
+        
+        /** Affiche une modale de confirmation ou d'erreur */
+        window.showModal = function(message) {
+            modalMessage.textContent = message;
+            messageModal.classList.remove('hidden');
+        }
+
+        /** Cache la modale de message */
+        window.hideModal = function() {
+            messageModal.classList.add('hidden');
+        }
+        
+        /** Gère l'affichage de la modale d'authentification */
+        window.showAuthModal = function() {
+            authErrorMessage.textContent = '';
+            
+            // Si l'utilisateur est connecté (non anonyme), afficher l'option de déconnexion
+            if (auth.currentUser && !auth.currentUser.isAnonymous) {
+                authFormContainer.classList.add('hidden');
+                authSignedIn.classList.remove('hidden');
+                currentUserEmail.textContent = auth.currentUser.email || 'Utilisateur';
+            } else {
+                // Sinon, afficher les options de connexion/inscription
+                authFormContainer.classList.remove('hidden');
+                authSignedIn.classList.add('hidden');
+            }
+            authModal.classList.remove('hidden');
+        }
+
+        /** Cache la modale d'authentification */
+        window.hideAuthModal = function() {
+            authModal.classList.add('hidden');
+        }
+        
+        /** Gère le changement de sous-onglet (Groupes de Tours) */
+        window.showCultureSubTab = function(tabIndex) {
+            const tabContents = culturesList.querySelectorAll('[id^="tour-group-"]');
+            const tabButtons = document.getElementById('culture-sub-tabs').querySelectorAll('button');
+
+            // Afficher le contenu de l'onglet sélectionné, cacher les autres
+            tabContents.forEach((content, index) => {
+                if (index === tabIndex) {
+                    content.classList.remove('hidden');
+                } else {
+                    content.classList.add('hidden');
+                }
+            });
+
+            // Mettre en évidence le bouton d'onglet actif
+            tabButtons.forEach((button, index) => {
+                if (index === tabIndex) {
+                    button.classList.add('border-green-500', 'text-green-600', 'bg-gray-50');
+                    button.classList.remove('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300', 'bg-white');
+                } else {
+                    button.classList.remove('border-green-500', 'text-green-600', 'bg-gray-50');
+                    button.classList.add('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300', 'bg-white');
+                }
+            });
+        }
+
+
+        // =========================================================================
+        // 3. FONCTIONS D'AUTHENTIFICATION FIREBASE
+        // =========================================================================
+
+        /** Gère l'inscription d'un nouvel utilisateur */
+        window.handleSignUp = async function() {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            authErrorMessage.textContent = '';
+
+            if (!email || password.length < 6) {
+                authErrorMessage.textContent = "L'email et un mot de passe d'au moins 6 caractères sont requis.";
+                return;
+            }
+
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                showModal("Inscription réussie ! Vous êtes maintenant connecté(e).");
+                hideAuthModal();
+            } catch (error) {
+                console.error("Erreur d'inscription:", error);
+                authErrorMessage.textContent = `Erreur : ${error.message.replace('Firebase:', '').trim()}`;
+            }
+        }
+
+        /** Gère la connexion d'un utilisateur existant */
+        window.handleSignIn = async function() {
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            authErrorMessage.textContent = '';
+
+            if (!email || !password) {
+                authErrorMessage.textContent = "Veuillez entrer l'email et le mot de passe.";
+                return;
+            }
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showModal("Connexion réussie !");
+                hideAuthModal();
+            } catch (error) {
+                console.error("Erreur de connexion:", error);
+                authErrorMessage.textContent = `Erreur : ${error.message.replace('Firebase:', '').trim()}`;
+            }
+        }
+
+        /** Gère la déconnexion de l'utilisateur actuel */
+        window.handleSignOut = async function() {
+            try {
+                await signOut(auth);
+                showModal("Déconnexion réussie.");
+                hideAuthModal();
+            } catch (error) {
+                console.error("Erreur de déconnexion:", error);
+                showModal("Erreur lors de la déconnexion.");
+            }
+        }
+
+
+        // =========================================================================
+        // 4. GESTION DES CHEMINS ET SAUVEGARDE FIREBASE (CRUD)
+        // =========================================================================
+
+        /** * Construit le chemin Firestore pour les données privées de l'utilisateur.
+         * Structure: /artifacts/{appId}/users/{userId}/myfood_data/{collectionName}
+         */
+        function getCollectionPath(collectionName) {
+            if (!userId) {
+                console.error("Erreur: userID non disponible pour la construction du chemin.");
+                return null;
+            }
+            return `artifacts/${appId}/users/${userId}/myfood_data/${collectionName}`;
+        }
+
+        // --- 4.1. Cultures (Tours) ---
+
+        /** Sauvegarde les données d'un seul tour (16 tours au total) */
+        window.saveTowerCultureData = async function(towerIndex) {
+            if (!isAuthReady || !db) {
+                showModal("Erreur : La connexion Firebase n'est pas encore établie.");
+                return;
+            }
+
+            try {
+                let towerData = cultures[towerIndex];
+                
+                // Récupération des 5 cultures/slots pour ce tour
+                for (let slotIndex = 0; slotIndex < NUM_CULTURES_PER_TOWER; slotIndex++) {
+                    const nameInput = document.getElementById(`culture-name-${towerIndex}-${slotIndex}`);
+                    const plantedInput = document.getElementById(`culture-planted-${towerIndex}-${slotIndex}`);
+                    const harvestedInput = document.getElementById(`culture-harvested-${towerIndex}-${slotIndex}`);
+
+                    if (nameInput && plantedInput && harvestedInput) {
+                        towerData.slots[slotIndex].name = nameInput.value;
+                        towerData.slots[slotIndex].plantedDate = plantedInput.value;
+                        towerData.slots[slotIndex].harvestedDate = harvestedInput.value;
+                    }
+                }
+                
+                cultures[towerIndex] = towerData; // Mise à jour de l'état local
+
+                // Sauvegarde de l'intégralité du tableau de 16 tours dans un document unique
+                const culturePath = getCollectionPath('cultures');
+                if (!culturePath) return;
+
+                const culturesDocRef = doc(db, culturePath, TOWER_DATA_DOC_ID);
+                await setDoc(culturesDocRef, { data: cultures }); 
+
+                showModal(`Cultures de la Tour ${towerData.tower} enregistrées et mises à jour sur Firebase !`);
+
+            } catch (error) {
+                console.error("Erreur lors de la sauvegarde des cultures:", error);
+                showModal("Erreur de sauvegarde des cultures.");
+            }
+        }
+        
+        // --- 4.2. Permaculture (Bacs) ---
+
+        /** Sauvegarde les données d'un seul bac (4 bacs au total) */
+        window.savePermacultureBedData = async function(bedIndex) {
+            if (!isAuthReady || !db) {
+                showModal("Erreur : La connexion Firebase n'est pas encore établie.");
+                return;
+            }
+
+            try {
+                const bedData = permacultureBeds[bedIndex];
+                // Récupération des données du formulaire
+                const cultureInput = document.getElementById(`bed-culture-${bedIndex}`);
+                const plantedInput = document.getElementById(`bed-planted-${bedIndex}`);
+                const harvestedInput = document.getElementById(`bed-harvested-${bedIndex}`);
+
+                if (cultureInput && plantedInput && harvestedInput) {
+                    bedData.culture = cultureInput.value;
+                    bedData.plantedDate = plantedInput.value;
+                    bedData.harvestedDate = harvestedInput.value;
+                } else {
+                    showModal(`Erreur : Impossible de lire les champs du Bac ${bedData.bed}.`);
+                    return;
+                }
+                
+                permacultureBeds[bedIndex] = bedData; // Mise à jour de l'état local
+
+                // Sauvegarde de l'intégralité du tableau de 4 bacs dans un document unique
+                const permaculturePath = getCollectionPath('permaculture');
+                if (!permaculturePath) return;
+
+                const bedsDocRef = doc(db, permaculturePath, PERMACULTURE_DATA_DOC_ID);
+                await setDoc(bedsDocRef, { data: permacultureBeds }); 
+
+                showModal(`Bac de Permaculture ${bedData.bed} enregistré et mis à jour sur Firebase !`);
+
+            } catch (error) {
+                console.error("Erreur lors de la sauvegarde du bac de permaculture:", error);
+                showModal("Erreur de sauvegarde du bac.");
+            }
+        }
+
+
+        // --- 4.3. Paramètres d'eau (Collection) ---
+
+        /** Enregistre une nouvelle lecture des paramètres d'eau */
+        window.saveWaterData = async function() {
+            if (!isAuthReady || !db) {
+                showModal("Erreur : La connexion Firebase n'est pas encore établie.");
+                return;
+            }
+
+            const date = document.getElementById('dateWater').value;
+            const temp = document.getElementById('tempWater').value;
+            const ph = document.getElementById('phWater').value;
+            const kh = document.getElementById('khWater').value;
+
+            if (!date || temp === '' || ph === '' || kh === '') {
+                showModal("Veuillez remplir tous les champs pour les paramètres de l'eau.");
+                return;
+            }
+
+            const waterPath = getCollectionPath('water_readings');
+            if (!waterPath) return;
+
+            const newReading = {
+                date: date,
+                temperature: parseFloat(temp),
+                ph: parseFloat(ph),
+                kh: parseFloat(kh),
+                timestamp: Date.now()
+            };
+
+            try {
+                // Utilise la date comme ID de document pour garantir l'unicité par jour
+                const docRef = doc(db, collection(db, waterPath).path, date);
+                await setDoc(docRef, newReading);
+                showModal("Paramètres d'eau enregistrés sur Firebase !");
+
+                // Réinitialiser les champs
+                document.getElementById('dateWater').value = '';
+                document.getElementById('tempWater').value = '';
+                document.getElementById('phWater').value = '';
+                document.getElementById('khWater').value = '';
+
+            } catch (error) {
+                console.error("Erreur lors de la sauvegarde des paramètres d'eau:", error);
+                showModal("Erreur de sauvegarde des paramètres d'eau.");
+            }
+        }
+
+        // --- 4.4. Gestion du stock (Collection) ---
+
+        /** Ajoute un nouvel apport au stock */
+        window.saveStockData = async function() {
+            if (!isAuthReady || !db) {
+                showModal("Erreur : La connexion Firebase n'est pas encore établie.");
+                return;
+            }
+
+            const item = document.getElementById('stockItem').value;
+            const quantity = document.getElementById('stockQuantity').value;
+            const date = document.getElementById('stockDate').value;
+
+            if (!item || quantity === '' || !date) {
+                showModal("Veuillez remplir tous les champs du stock.");
+                return;
+            }
+
+            const stockPath = getCollectionPath('stock_items');
+            if (!stockPath) return;
+
+            const newStockItem = {
+                item: item,
+                quantity: parseFloat(quantity),
+                date: date,
+                timestamp: Date.now() // Timestamp pour le tri
+            };
+
+            try {
+                // Ajout d'un nouveau document avec un ID généré automatiquement
+                await addDoc(collection(db, stockPath), newStockItem);
+                showModal("Apport ajouté au stock sur Firebase !");
+                
+                document.getElementById('stockItem').value = '';
+                document.getElementById('stockQuantity').value = '';
+                document.getElementById('stockDate').value = '';
+
+            } catch (error) {
+                console.error("Erreur lors de l'ajout au stock:", error);
+                showModal("Erreur d'ajout au stock.");
+            }
+        }
+
+        /** Supprime un élément du stock par son ID de document */
+        window.deleteStockItem = async function(docId) {
+            if (!isAuthReady || !db) {
+                showModal("Erreur : La connexion Firebase n'est pas encore établie.");
+                return;
+            }
+
+            try {
+                const stockPath = getCollectionPath('stock_items');
+                if (!stockPath) return;
+
+                await deleteDoc(doc(db, stockPath, docId));
+                showModal("Apport supprimé !");
+            } catch (error) {
+                console.error("Erreur lors de la suppression du stock:", error);
+                showModal("Erreur de suppression du stock.");
+            }
+        }
+
+
+        // =========================================================================
+        // 5. FONCTIONS DE RENDU (Mise à jour de l'UI)
+        // =========================================================================
+
+        /** Rend l'interface des 16 tours de culture, groupés par 2 dans 8 sous-onglets */
+        function renderCultures() {
+            culturesLoading.classList.add('hidden'); // Cacher l'indicateur de chargement
+
+            const subTabsContainer = document.getElementById('culture-sub-tabs');
+            culturesList.innerHTML = '';
+            subTabsContainer.innerHTML = '';
+            
+            // Création des 8 onglets et de leur contenu
+            for (let i = 0; i < NUM_TOWERS / 2; i++) {
+                const towerIndex1 = i * 2; 
+                const towerIndex2 = i * 2 + 1; 
+                const tower1 = cultures[towerIndex1] || { tower: towerIndex1 + 1, slots: [] }; // Sécurité
+                const tower2 = cultures[towerIndex2] || { tower: towerIndex2 + 1, slots: [] }; // Sécurité
+                const tabId = `tour-group-${i}`;
+                const tabName = `Tours ${tower1.tower}-${tower2.tower}`;
+
+                // Création du bouton d'onglet
+                const tabButton = document.createElement('button');
+                tabButton.textContent = tabName;
+                tabButton.className = `px-3 py-2 text-sm font-medium transition-colors duration-200 border-b-2 whitespace-nowrap`;
+                tabButton.onclick = () => showCultureSubTab(i);
+                subTabsContainer.appendChild(tabButton);
+
+                // Création du conteneur des deux cartes de tour (côte à côte sur grands écrans)
+                const tabContent = document.createElement('div');
+                tabContent.id = tabId;
+                tabContent.className = `grid grid-cols-1 md:grid-cols-2 gap-6`;
+                
+                // Fonction pour générer le HTML d'une seule carte de tour
+                const createTowerCardHTML = (towerData, towerIdx) => {
+                    let culturesHTML = towerData.slots.map((slot, slotIndex) => `
+                        <h4 class="text-base font-semibold text-gray-600 mt-3 mb-1 border-t pt-2 border-gray-100">Emplacement #${slotIndex + 1}</h4>
+                        <div class="input-group mb-2">
+                            <label>Légume</label>
+                            <input type="text" id="culture-name-${towerIdx}-${slotIndex}" value="${slot.name}">
+                        </div>
+                        <div class="input-group mb-2">
+                            <label>Date de plantation</label>
+                            <input type="date" id="culture-planted-${towerIdx}-${slotIndex}" value="${slot.plantedDate}">
+                        </div>
+                        <div class="input-group">
+                            <label>Date de récolte</label>
+                            <input type="date" id="culture-harvested-${towerIdx}-${slotIndex}" value="${slot.harvestedDate}">
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="card p-4">
+                            <h3 class="text-xl font-bold text-green-700 mb-2">Tour ${towerData.tower}</h3>
+                            <hr class="mb-4">
+                            ${culturesHTML}
+                            <button onclick="saveTowerCultureData(${towerIdx})" class="mt-4 w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                                Enregistrer Tour ${towerData.tower}
+                            </button>
+                        </div>
+                    `;
+                };
+
+                // Ajout des deux tours au contenu de l'onglet
+                tabContent.innerHTML = createTowerCardHTML(tower1, towerIndex1) + createTowerCardHTML(tower2, towerIndex2);
+                culturesList.appendChild(tabContent);
+            }
+            
+            // Afficher le premier onglet par défaut
+            showCultureSubTab(0);
+        }
+
+        /** Rend l'interface des 4 bacs de permaculture */
+        function renderPermacultureBeds() {
+            permacultureLoading.classList.add('hidden');
+            permacultureList.innerHTML = '';
+
+            permacultureBeds.forEach((bedData, bedIndex) => {
+                const bedCard = document.createElement('div');
+                bedCard.className = 'card p-4';
+                
+                bedCard.innerHTML = `
+                    <h3 class="text-xl font-bold text-green-700 mb-2">Bac de Permaculture #${bedData.bed}</h3>
+                    <hr class="mb-4">
+                    <div class="input-group mb-2">
+                        <label>Culture Actuelle</label>
+                        <input type="text" id="bed-culture-${bedIndex}" value="${bedData.culture}" placeholder="Ex: Tomates / Courges">
+                    </div>
+                    <div class="input-group mb-2">
+                        <label>Date de plantation</label>
+                        <input type="date" id="bed-planted-${bedIndex}" value="${bedData.plantedDate}">
+                    </div>
+                    <div class="input-group">
+                        <label>Date de récolte estimée</label>
+                        <input type="date" id="bed-harvested-${bedIndex}" value="${bedData.harvestedDate}">
+                    </div>
+                    <button onclick="savePermacultureBedData(${bedIndex})" class="mt-4 w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-300">
+                        Enregistrer Bac ${bedData.bed}
+                    </button>
+                `;
+                permacultureList.appendChild(bedCard);
+            });
+        }
+
+
+        // --- Fonctions Chart.js ---
+
+        /** Initialise le graphique des paramètres d'eau */
+        function initWaterChart() {
+            if (waterChart) waterChart.destroy(); 
+            const ctx = document.getElementById('waterChart').getContext('2d');
+            waterChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [{}, {}, {}] }, // Datasets vides, remplis par update
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Suivi des paramètres de l\'eau' }
+                    },
+                    scales: { y: { beginAtZero: false } }
+                }
+            });
+        }
+        
+        /** Met à jour le graphique avec les données de l'état (waterData) */
+        function updateWaterChart() {
+            // Trier les données par date avant de les afficher
+            const sortedReadings = [...waterData].sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            const sortedDates = sortedReadings.map(item => item.date);
+            const sortedTemps = sortedReadings.map(item => item.temperature);
+            const sortedPhs = sortedReadings.map(item => item.ph);
+            const sortedKhs = sortedReadings.map(item => item.kh);
+
+            if (!waterChart) initWaterChart();
+
+            waterChart.data.labels = sortedDates;
+            // Remplissage des Datasets
+            waterChart.data.datasets = [
+                { label: 'Température (°C)', data: sortedTemps, borderColor: 'rgb(75, 192, 192)', tension: 0.1, fill: false, borderWidth: 3 },
+                { label: 'pH', data: sortedPhs, borderColor: 'rgb(255, 99, 132)', tension: 0.1, fill: false, borderWidth: 3 },
+                { label: 'KH (dKH)', data: sortedKhs, borderColor: 'rgb(54, 162, 235)', tension: 0.1, fill: false, borderWidth: 3 }
+            ];
+            waterChart.update();
+        }
+
+        /** Rend le tableau d'historique du stock */
+        function renderStockTable() {
+            stockTableBody.innerHTML = '';
+            // Trie par timestamp (le plus récent en premier)
+            const sortedStock = [...stockData].sort((a, b) => b.timestamp - a.timestamp);
+
+            sortedStock.forEach((item) => {
+                const row = document.createElement('tr');
+                row.className = "border-b border-gray-200 hover:bg-gray-100";
+                row.innerHTML = `
+                    <td class="py-3 px-6 text-left whitespace-nowrap">${item.item}</td>
+                    <td class="py-3 px-6 text-left">${item.quantity}</td>
+                    <td class="py-3 px-6 text-left">${item.date}</td>
+                    <td class="py-3 px-6 text-center">
+                        <button onclick="deleteStockItem('${item.id}')" class="text-red-500 hover:text-red-700 font-semibold">
+                            Supprimer
+                        </button>
+                    </td>
+                `;
+                stockTableBody.appendChild(row);
+            });
+        }
+
+
+        // =========================================================================
+        // 6. GESTION DES LISTENERS (Mise à jour en temps réel)
+        // =========================================================================
+
+        /** Met en place tous les écouteurs Firestore (onSnapshot) */
+        function setupFirestoreListeners() {
+            if (!isAuthReady || !userId || !db) return;
+            
+            // --- 6.1. Cultures Listener (Tours) ---
+            const culturePath = getCollectionPath('cultures');
+            const culturesDocRef = doc(db, culturePath, TOWER_DATA_DOC_ID);
+            
+            culturesLoading.classList.remove('hidden');
+
+            onSnapshot(culturesDocRef, (docSnap) => {
+                if (docSnap.exists() && docSnap.data().data) {
+                    cultures = docSnap.data().data;
+                    console.log("Cultures (Tours) mises à jour.");
+                } else {
+                    // Si le document n'existe pas, l'initialiser avec la structure par défaut
+                    console.log("Document Cultures (Tours) initialisé.");
+                    setDoc(culturesDocRef, { data: cultures }); 
+                }
+                renderCultures(); 
+                culturesLoading.classList.add('hidden');
+            }, (error) => {
+                console.error("Erreur de l'écouteur Cultures (Tours):", error);
+                culturesLoading.classList.add('hidden');
+            });
+            
+            // --- 6.2. Permaculture Listener (Bacs) ---
+            const permaculturePath = getCollectionPath('permaculture');
+            const bedsDocRef = doc(db, permaculturePath, PERMACULTURE_DATA_DOC_ID);
+            
+            permacultureLoading.classList.remove('hidden');
+
+            onSnapshot(bedsDocRef, (docSnap) => {
+                if (docSnap.exists() && docSnap.data().data) {
+                    permacultureBeds = docSnap.data().data;
+                    console.log("Cultures (Bacs) mises à jour.");
+                } else {
+                    // Si le document n'existe pas, l'initialiser
+                    console.log("Document Cultures (Bacs) initialisé.");
+                    setDoc(bedsDocRef, { data: permacultureBeds }); 
+                }
+                renderPermacultureBeds(); 
+                permacultureLoading.classList.add('hidden');
+            }, (error) => {
+                console.error("Erreur de l'écouteur Cultures (Bacs):", error);
+                permacultureLoading.classList.add('hidden');
+            });
+
+
+            // --- 6.3. Water Listener ---
+            const waterPath = getCollectionPath('water_readings');
+            const waterColRef = collection(db, waterPath);
+            const waterQuery = query(waterColRef); // Aucune clause orderBy pour éviter les index manquants (tri manuel dans JS)
+
+            onSnapshot(waterQuery, (snapshot) => {
+                waterData = [];
+                snapshot.forEach(doc => {
+                    waterData.push({...doc.data(), id: doc.id});
+                });
+                console.log("Water Data Mise à jour.");
+                updateWaterChart();
+            }, (error) => {
+                console.error("Erreur de l'écouteur Water Data:", error);
+            });
+
+            // --- 6.4. Stock Listener ---
+            const stockPath = getCollectionPath('stock_items');
+            const stockColRef = collection(db, stockPath);
+            // Tri par le timestamp de création (le plus récent en premier)
+            const stockQuery = query(stockColRef, orderBy("timestamp", "desc")); 
+
+            onSnapshot(stockQuery, (snapshot) => {
+                stockData = [];
+                snapshot.forEach(doc => {
+                    stockData.push({...doc.data(), id: doc.id});
+                });
+                console.log("Stock Data Mise à jour.");
+                renderStockTable();
+            }, (error) => {
+                console.error("Erreur de l'écouteur Stock Data:", error);
+            });
+        }
+
+
+        // =========================================================================
+        // 7. INITIALISATION DE L'APPLICATION
+        // =========================================================================
+
+        /** * Point d'entrée de l'application. Initialise Firebase et configure l'écouteur d'état.
+         * Fonction renommée pour éviter le conflit avec l'import `initializeApp`.
+         */
+        async function startAppInitialization() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                    authStatus.textContent = "Erreur: Configuration Firebase manquante.";
+                    return; 
+                }
+
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                // Active le logging pour le débogage de Firestore (utile)
+                setLogLevel('debug'); 
+
+                // Tente de se connecter avec le jeton fourni (Canvas) ou anonymement.
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // Listener qui gère tous les changements d'état d'authentification
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        isAuthReady = true;
+                        
+                        // Met à jour le statut
+                        if (!user.isAnonymous && user.email) {
+                            authStatus.textContent = `Connecté. Utilisateur: ${user.email}`;
+                            currentUserEmail.textContent = user.email;
+                        } else {
+                            authStatus.textContent = `Connecté. ID Utilisateur: ${userId.substring(0, 8)}...`;
+                        }
+                        
+                        // Démarre l'écoute des données Firestore (étape critique)
+                        setupFirestoreListeners();
+                    } else {
+                        userId = null;
+                        isAuthReady = false;
+                        authStatus.textContent = "Non connecté.";
+                    }
+                });
+
+            } catch (error) {
+                console.error("Erreur lors de l'initialisation de Firebase:", error);
+                authStatus.textContent = `Erreur de connexion Firebase: ${error.message}`;
+            }
+        }
+
+        // --- Démarrage ---
+
+        // 1. Rendre l'interface utilisateur immédiatement avec les données par défaut (pour éviter l'écran vide)
+        renderCultures(); 
+        renderPermacultureBeds();
+        initWaterChart();
+        showSection('cultures'); 
+
+        // 2. Démarrer le processus Firebase uniquement après le chargement complet de la fenêtre
+        window.onload = startAppInitialization;
+
+    </script>
+</body>
+</html>
