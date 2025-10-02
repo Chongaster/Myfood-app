@@ -199,8 +199,26 @@
 
         // Variables d'environnement fournies par la plateforme (Canvas)
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
         const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Configuration Firebase : Fallback avec les détails du projet 'myfood-b1d91'
+        // Les valeurs fournies par l'utilisateur sont insérées ici.
+        const fallbackConfig = {
+            apiKey: "AIzaSyBGjOWwYPZFbyIF7P3wg1rVyEQ8FVdboqA", 
+            authDomain: "myfood-b1d91.firebaseapp.com",
+            projectId: "myfood-b1d91",
+            storageBucket: "myfood-b1d91.firebasestorage.app",
+            messagingSenderId: "350004713143",
+            appId: "1:350004713143:web:16d58604da48c96e331f32", 
+            measurementId: "G-4SYY3WD93B"
+        };
+        
+        // Tente de parser la configuration fournie par l'environnement ou utilise un objet vide.
+        const configFromEnv = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        
+        // Si l'environnement ne fournit pas de configuration valide, utilise le fallback.
+        const firebaseConfig = Object.keys(configFromEnv).length > 0 ? configFromEnv : fallbackConfig;
+
 
         // Variables Firebase et d'état global
         let db; // Instance Firestore
@@ -876,8 +894,9 @@
          */
         async function startAppInitialization() {
             try {
-                if (Object.keys(firebaseConfig).length === 0) {
-                    authStatus.textContent = "Erreur: Configuration Firebase manquante.";
+                // Vérifie si la configuration est manquante ou utilise les valeurs par défaut
+                if (Object.keys(firebaseConfig).length === 0 || firebaseConfig.apiKey === "VOTRE_API_KEY") {
+                    authStatus.textContent = "Erreur: Configuration Firebase manquante (Veuillez remplacer VOTRE_API_KEY et VOTRE_APP_ID).";
                     return; 
                 }
 
